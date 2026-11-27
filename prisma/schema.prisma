@@ -1,0 +1,199 @@
+// Prisma Schema for Modern Rental Platform (India)
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  OWNER
+  RENTER
+  ADMIN
+}
+
+enum PropertyType {
+  ROOM
+  FLAT
+  APARTMENT
+  HOUSE
+  PG
+  HOSTEL
+  SHOP
+}
+
+enum FurnishedStatus {
+  UNFURNISHED
+  SEMI_FURNISHED
+  FULLY_FURNISHED
+}
+
+enum SuitableFor {
+  STUDENT
+  FAMILY
+  BACHELOR
+  FEMALE
+  WORKING_PROFESSIONAL
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum VerificationStatus {
+  NOT_SUBMITTED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+model User {
+  id                 String             @id @default(uuid())
+  name               String
+  email              String             @unique
+  phone              String
+  password           String
+  role               Role               @default(RENTER)
+  verificationStatus VerificationStatus @default(NOT_SUBMITTED)
+  avatar             String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  properties         Property[]
+  visitRequests      VisitRequest[]     @relation("RenterVisitRequests")
+  bookings           Booking[]          @relation("RenterBookings")
+  wishlists          Wishlist[]
+  notifications      Notification[]
+  reviews            Review[]
+  verifications      OwnerVerification[]
+}
+
+model Property {
+  id               String          @id @default(uuid())
+  title            String
+  type             PropertyType
+  rentPrice        Float
+  securityDeposit  Float
+  location         String
+  fullAddress      String
+  googleMapUrl     String?
+  city             String
+  state            String
+  pincode          String
+  bedrooms         Int             @default(1)
+  bathrooms        Int             @default(1)
+  furnishedStatus  FurnishedStatus @default(SEMI_FURNISHED)
+  parking          Boolean         @default(false)
+  wifi             Boolean         @default(false)
+  waterSupply      String          @default("24/7 Water")
+  powerBackup      Boolean         @default(false)
+  suitableFor      String          // JSON or comma separated SuitableFor string
+  description      String
+  status           String          @default("AVAILABLE") // AVAILABLE | RENTED
+  verified         Boolean         @default(false)
+  featured         Boolean         @default(false)
+  videoUrl         String?
+  viewsCount       Int             @default(0)
+  ownerId          String
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  owner            User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  images           PropertyImage[]
+  visitRequests    VisitRequest[]
+  bookings         Booking[]
+  wishlists        Wishlist[]
+  reviews          Review[]
+}
+
+model PropertyImage {
+  id         String   @id @default(uuid())
+  url        String
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model VisitRequest {
+  id         String        @id @default(uuid())
+  propertyId String
+  renterId   String
+  visitDate  String
+  visitTime  String
+  status     RequestStatus @default(PENDING)
+  notes      String?
+  createdAt  DateTime      @default(now())
+
+  property   Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  renter     User          @relation("RenterVisitRequests", fields: [renterId], references: [id], onDelete: Cascade)
+}
+
+model Booking {
+  id          String        @id @default(uuid())
+  propertyId  String
+  renterId    String
+  moveInDate  String
+  totalAmount Float
+  status      BookingStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+
+  property    Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  renter      User          @relation("RenterBookings", fields: [renterId], references: [id], onDelete: Cascade)
+}
+
+model Wishlist {
+  id         String   @id @default(uuid())
+  userId     String
+  propertyId String
+  createdAt  DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  type      String   // VISIT | BOOKING | PROPERTY | SYSTEM
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id         String   @id @default(uuid())
+  propertyId String
+  userId     String
+  rating     Int
+  comment    String
+  createdAt  DateTime @default(now())
+
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model OwnerVerification {
+  id          String             @id @default(uuid())
+  ownerId     String
+  aadhaarNo   String
+  panNo       String
+  documentUrl String?
+  status      VerificationStatus @default(PENDING)
+  submittedAt DateTime           @default(now())
+
+  owner       User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+}
